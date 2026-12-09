@@ -323,6 +323,25 @@
       display: inline-block;
     }
 
+    .user-greet-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.5rem;
+      margin-top: 0.7rem;
+    }
+
+    .user-greeting {
+      font-size: 0.92rem;
+      font-weight: 700;
+      color: rgba(243, 239, 232, 0.95);
+    }
+
+    .user-name-btn {
+      padding: 0.3rem 0.6rem;
+      font-size: 0.74rem;
+    }
+
     .app-subtitle {
       margin: 0.25rem 0 0;
       font-size: 0.88rem;
@@ -1678,6 +1697,10 @@
         <p id="header-app-subtitle" class="app-subtitle">
           شهر الزرع — رجب شهر الزرع، وشعبان شهر السقي، ورمضان شهر الحصاد (من الأقوال المتداولة)
         </p>
+        <div class="user-greet-row">
+          <span id="user-greeting" class="user-greeting hidden"></span>
+          <button type="button" id="user-name-btn" onclick="openUserNameModal()" class="glass-btn user-name-btn"></button>
+        </div>
       </div>
 
       <!-- Progress Dashboard Card -->
@@ -1911,6 +1934,27 @@
       <div class="modal-foot">
         <button type="button" onclick="closePersonalTaskModal()" class="btn-secondary">إلغاء</button>
         <button type="button" onclick="savePersonalTask()" class="btn-primary">حفظ المهمة</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: USER NAME ==================== -->
+  <div id="user-name-modal" class="modal-backdrop hidden">
+    <div class="modal-box" style="max-width: 24rem;">
+      <div class="modal-head">
+        <h3 class="modal-title">👤 اسمك</h3>
+        <button type="button" onclick="closeUserNameModal()" class="icon-btn" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="user-name-input" class="form-label">اكتب اسمك ليظهر لك الترحيب ويساعدك على تمييز متصفحك</label>
+          <input id="user-name-input" type="text" maxlength="40" autocomplete="off" placeholder="مثال: هشام" class="field-input" onkeydown="if(event.key==='Enter'){event.preventDefault();saveUserName();}" />
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" id="user-name-clear" onclick="clearUserName()" class="btn-danger hidden">إزالة الاسم</button>
+        <button type="button" onclick="closeUserNameModal()" class="btn-secondary">إلغاء</button>
+        <button type="button" onclick="saveUserName()" class="btn-primary">حفظ</button>
       </div>
     </div>
   </div>
@@ -2467,7 +2511,8 @@
       notes: {},         // { "1": "reflection text", ... }
       customTasks: [],   // [{ id: "custom_123", title: "...", note: "...", type: "core" | "optional" }]
       goals: {},         // { "q_tilawah": [{ fromDay: 1, amount: 5, unit: "صفحة" }, { fromDay: 4, amount: 20, unit: "صفحة" }], ... }
-      qiyamTiers: {}     // { "1": "10", "2": "10+", ... }
+      qiyamTiers: {},    // { "1": "10", "2": "10+", ... }
+      userName: ''       // optional display name (max 40 chars)
     };
 
     function bootstrapApp() {
@@ -2715,6 +2760,7 @@
 
             userState.goals = sanitizeGoals(parsed.goals);
             userState.qiyamTiers = sanitizeQiyamTiers(parsed.qiyamTiers);
+            userState.userName = sanitizeUserName(parsed.userName);
           }
         } catch (err) {
           console.error('Corrupted user state JSON:', err);
@@ -2772,6 +2818,7 @@
       if (!Array.isArray(userState.customTasks)) userState.customTasks = [];
       if (!userState.goals || typeof userState.goals !== 'object') userState.goals = {};
       if (!userState.qiyamTiers || typeof userState.qiyamTiers !== 'object') userState.qiyamTiers = {};
+      userState.userName = sanitizeUserName(userState.userName);
       for (let d = 1; d <= 30; d++) {
         const dk = String(d);
         if (!userState.completed[dk]) userState.completed[dk] = {};
@@ -2848,6 +2895,70 @@
     // ==================== HELPERS ====================
     function toArabicNumbers(num) {
       return String(num).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+    }
+
+    const USER_NAME_MAX = 40;
+
+    function sanitizeUserName(v) {
+      if (typeof v !== 'string') return '';
+      return v
+        .replace(/[\u0000-\u001F\u007F\u200B-\u200F\u202A-\u202E\u2066-\u2069]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .slice(0, USER_NAME_MAX);
+    }
+
+    function renderUserGreeting() {
+      const greetEl = document.getElementById('user-greeting');
+      const btn = document.getElementById('user-name-btn');
+      if (!greetEl || !btn) return;
+      const name = sanitizeUserName(userState.userName);
+      if (name) {
+        greetEl.textContent = `🌿 أهلاً بك يا ${name}`;
+        greetEl.classList.remove('hidden');
+        btn.textContent = '✏️';
+        btn.title = 'تعديل الاسم';
+        btn.setAttribute('aria-label', 'تعديل الاسم');
+      } else {
+        greetEl.textContent = '';
+        greetEl.classList.add('hidden');
+        btn.textContent = '👤 أضف اسمك (لتمييز متصفحك)';
+        btn.title = 'أضف اسمك لتمييز هذا المتصفح';
+        btn.setAttribute('aria-label', 'أضف اسمك');
+      }
+    }
+
+    function openUserNameModal() {
+      const input = document.getElementById('user-name-input');
+      input.value = sanitizeUserName(userState.userName);
+      document.getElementById('user-name-clear').classList.toggle('hidden', !input.value);
+      document.getElementById('user-name-modal').classList.remove('hidden');
+      setTimeout(() => input.focus(), 60);
+    }
+
+    function closeUserNameModal() {
+      document.getElementById('user-name-modal').classList.add('hidden');
+    }
+
+    function saveUserName() {
+      const name = sanitizeUserName(document.getElementById('user-name-input').value);
+      if (!name) {
+        showToast('اكتب اسمك أولاً، أو اضغط «إزالة الاسم»', true);
+        return;
+      }
+      userState.userName = name;
+      persistUserState();
+      closeUserNameModal();
+      renderUserGreeting();
+      showToast(`أهلاً بك يا ${name} 🌿`);
+    }
+
+    function clearUserName() {
+      userState.userName = '';
+      persistUserState();
+      closeUserNameModal();
+      renderUserGreeting();
+      showToast('تمت إزالة الاسم');
     }
 
     function makeActivatable(el, pressed) {
@@ -3267,6 +3378,7 @@
     }
 
     function renderDailyTracker() {
+      renderUserGreeting();
       const day = userState.selectedDay;
       const dayKey = String(day);
       const meta = getRajabDayMeta(day);
@@ -3981,6 +4093,10 @@
         return { ok: false };
       }
 
+      if (importedState.userName !== undefined && typeof importedState.userName !== 'string') {
+        return { ok: false };
+      }
+
       return { ok: true, state: importedState };
     }
 
@@ -4028,7 +4144,8 @@
             notes: imp.notes || {},
             customTasks: imp.customTasks || [],
             goals: sanitizeGoals(imp.goals),
-            qiyamTiers: sanitizeQiyamTiers(imp.qiyamTiers)
+            qiyamTiers: sanitizeQiyamTiers(imp.qiyamTiers),
+            userName: sanitizeUserName(imp.userName) || sanitizeUserName(userState.userName)
           };
           ensureDayKeys();
 
@@ -4082,7 +4199,7 @@
     async function resetAllUserData() {
       const confirmed = await showInAppConfirm(
         'مسح كل البيانات',
-        'سيتم مسح كل إنجازاتك وأعذارك ومهامك الخاصة وخواطرك من هذا المتصفح، مع حفظ نسخة تتيح لك الرجوع عنها من نافذة الحفظ والاستعادة. هل تريد المتابعة؟'
+        'سيتم مسح كل إنجازاتك وأعذارك ومهامك الخاصة وخواطرك واسمك من هذا المتصفح، مع حفظ نسخة تتيح لك الرجوع عنها من نافذة الحفظ والاستعادة. هل تريد المتابعة؟'
       );
       if (!confirmed) return;
 
@@ -4102,7 +4219,8 @@
         notes: {},
         customTasks: [],
         goals: {},
-        qiyamTiers: {}
+        qiyamTiers: {},
+        userName: ''
       };
       ensureDayKeys();
 
@@ -4157,6 +4275,10 @@
       const activeCats = getActiveCategoriesForDay(day);
 
       let msg = `🌱 *${editableConfig.appTitle} — شهر الزرع*\n`;
+      const shareName = sanitizeUserName(userState.userName);
+      if (shareName) {
+        msg += `👤 *${shareName}*\n`;
+      }
       msg += `📅 *${toArabicNumbers(day)} رجب ١٤٤٨ هـ (${meta.gregorianText})*\n`;
       msg += `📊 الإنجاز الأساسي: *${toArabicNumbers(percent)}٪* (${toArabicNumbers(coreDone)}/${toArabicNumbers(coreTotal)})\n`;
       if (bonusDone > 0) {
