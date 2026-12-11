@@ -1100,6 +1100,10 @@
       background: var(--emerald-500);
       border-color: var(--emerald-500);
       color: #FFFFFF;
+    }
+
+    /* Pop only the task that was just checked (the list is re-rendered on every tap). */
+    .task-row.checked .checkbox-box.just-checked {
       animation: checkPop 0.22s ease;
     }
 
@@ -2733,12 +2737,12 @@
         schedule: "all",
         allowExcuse: false,
         tasks: [
-          { id: "b_parents", title: "بر الوالدين", note: "", since: 1 },
-          { id: "b_rahim", title: "صلة الرحم", note: "", since: 1 },
-          { id: "b_sadaqah", title: "الصدقة", note: "", since: 1 },
-          { id: "b_sick", title: "زيارة مريض", note: "", since: 1 },
-          { id: "b_hawaij", title: "قضاء الحوائج", note: "", since: 1 },
-          { id: "b_nafa", title: "نفع الناس", note: "", since: 1 }
+          { id: "b_parents", title: "بر الوالدين", note: "«أفضلُ الأعمالِ الصَّلاةُ لوقتِها ، و برُّ الوالديْنِ و الجِهادُ في سبيلِ اللَّهِ»", since: 1 },
+          { id: "b_rahim", title: "صلة الرحم", note: "«لا يَدخُلُ الجَنَّةَ قاطِعٌ»", since: 1 },
+          { id: "b_sadaqah", title: "الصدقة", note: "«والصَّدَقةُ تطفئُ الخطيئةَ..»", since: 1 },
+          { id: "b_sick", title: "زيارة مريض", note: "«حَقُّ المُسلِمِ على المُسلِمِ خَمسٌ...وعيادةُ المَريضِ..»", since: 1 },
+          { id: "b_hawaij", title: "قضاء الحوائج", note: "«أحبُّ الناسِ إلى اللهِ أنْفَعُهُمْ لِلنَّاسِ..»", since: 1 },
+          { id: "b_nafa", title: "الدعوة إلى الله", note: "( وَمَنْ أَحْسَنُ قَوْلًا مِّمَّن دَعَا إِلَى اللَّهِ وَعَمِلَ صَالِحًا وَقَالَ إِنَّنِي مِنَ الْمُسْلِمِينَ ) [ فصلت: 33]", since: 1 }
         ]
       }
     ];
@@ -3862,6 +3866,7 @@
         delete userState.completed[dayKey][taskId];
       } else if (nextRatio === 1) {
         userState.completed[dayKey][taskId] = true;
+        justCheckedTaskId = taskId;
       } else {
         userState.completed[dayKey][taskId] = nextRatio;
       }
@@ -3915,6 +3920,7 @@
         return;
       }
 
+      if (prevCompleted !== true) justCheckedTaskId = 'n_qiyam';
       userState.completed[dayKey]['n_qiyam'] = true;
       userState.qiyamTiers[dayKey] = rakahsKey;
 
@@ -4288,6 +4294,9 @@
       }
     }
 
+    // Task id whose checkbox should play the check "pop" on the next render only.
+    let justCheckedTaskId = null;
+
     function renderDailyTracker() {
       renderUserGreeting();
       const day = userState.selectedDay;
@@ -4459,7 +4468,7 @@
           if (isLocked) mainDiv.setAttribute('aria-disabled', 'true');
 
           const checkBox = document.createElement('div');
-          checkBox.className = 'checkbox-box';
+          checkBox.className = (isChecked && task.id === justCheckedTaskId) ? 'checkbox-box just-checked' : 'checkbox-box';
           if (excused) {
             checkBox.textContent = '—';
           } else if (isChecked) {
@@ -4645,6 +4654,7 @@
         container.appendChild(card);
       });
 
+      justCheckedTaskId = null; // the pop plays once; later re-renders stay still
       renderPersonalTasksList();
     }
 
@@ -4936,6 +4946,7 @@
 
       if (nextVal) {
         userState.completed[dayKey][taskId] = true;
+        justCheckedTaskId = taskId;
       } else {
         delete userState.completed[dayKey][taskId];
         if (taskId === 'n_qiyam' && userState.qiyamTiers) {
